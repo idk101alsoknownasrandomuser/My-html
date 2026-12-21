@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Gorilla Dash 3D</title>
+<meta name="claude:search" content="A 3D gorilla tag game for touch tablets in the style of Gorilla Tag. Skinned, bone-rigged gorillas with bendy arms, textured jungle arena, real rigid-body physics with shoving crates, shadows and lighting. You chase and catch fleeing gorillas by dragging your fingers to push off the ground.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#87c7e8;--fg:#fff;--ac:#ffb02e}
+@media (prefers-color-scheme: dark){:root{--bg:#5a8fb0}}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:0;right:0;text-align:center;font:bold 28px system-ui;text-shadow:0 2px 6px #0008;pointer-events:none}
+#jump{position:fixed;right:28px;bottom:calc(28px + env(safe-area-inset-bottom,0px));width:96px;height:96px;border-radius:50%;border:0;background:#ffb02ecc;color:#222;font:bold 18px system-ui}
+#hint{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:0;right:0;text-align:center;font-size:15px;opacity:.85;text-shadow:0 1px 4px #000a;pointer-events:none}
+#ui{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#000a;text-align:center;padding:24px;box-sizing:border-box}
+#ui h1{font-size:42px;margin:0 0 8px}#ui p{max-width:500px;line-height:1.4;margin:6px 0}
+#ui{overflow:auto}.clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#more{background:none;border:0;color:var(--ac);font:bold 16px system-ui;text-decoration:underline;padding:4px 8px}
+#go{font-size:22px;padding:14px 36px;border:0;border-radius:14px;background:var(--ac);color:#222;margin-top:16px}
+</style></head><body>
+<div id="hud"></div><div id="hint">Drag up/down to push · drag sideways to turn</div>
+<button id="jump">JUMP</button>
+<button id="inv" style="position:fixed;left:24px;bottom:calc(28px + env(safe-area-inset-bottom,0px));padding:12px 16px;border:0;border-radius:12px;background:#0006;color:#fff;font:14px system-ui">Pull back = forward</button>
+<button id="act" style="position:fixed;right:136px;bottom:calc(36px + env(safe-area-inset-bottom,0px));width:84px;height:84px;border-radius:50%;border:0;background:#2fbf71cc;color:#fff;font:bold 15px system-ui">INTERACT</button>
+<button id="cheese" style="position:fixed;left:24px;bottom:calc(84px + env(safe-area-inset-bottom,0px));width:68px;height:68px;border-radius:50%;border:0;background:#ffd22ecc;color:#222;font:bold 13px system-ui">🧀 PULL</button>
+<button id="brain" style="position:fixed;right:44px;bottom:calc(136px + env(safe-area-inset-bottom,0px));display:none;width:64px;height:64px;border-radius:50%;border:0;background:#b04fe9cc;color:#fff;font:bold 24px system-ui">🧠</button>
+<button id="nerf" style="position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom,0px));width:76px;height:76px;border-radius:16px;border:3px solid #fff8;background:#0007;color:#fff;font:12px system-ui">🔫<br>Fake Nerf</button>
+<button id="mapb" style="position:fixed;left:calc(50% - 126px);bottom:calc(24px + env(safe-area-inset-bottom,0px));width:76px;height:76px;border-radius:16px;border:3px solid #fff8;background:#0007;color:#fff;font:12px system-ui">🗺️<br>Map</button>
+<button id="datebtn" style="position:fixed;left:calc(50% + 50px);bottom:calc(24px + env(safe-area-inset-bottom,0px));width:76px;height:76px;border-radius:16px;border:3px solid #fff8;background:#0007;color:#fff;font:12px system-ui">📅<br>Say date</button>
+<div id="mpanel" style="display:none;position:fixed;inset:0;z-index:5;background:#000d;color:#fff;text-align:center;padding-top:calc(30px + env(safe-area-inset-top,0px));font:15px system-ui"><canvas id="mapc" width="320" height="320" style="border:3px solid #fff8;border-radius:12px"></canvas><p>🍟 fry island · 🐰 bunny island · 🧗 parkour · 🍌 banana park · 🛒 supermarket · 🎮 gaming house · 🏊 pool · ⚙️ tiny machine · 🎤 trampolines · 🍌 markets<br><small>Tap to close</small></p></div>
+<div id="dpanel" style="display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(110px + env(safe-area-inset-bottom,0px));background:#000c;padding:10px;border-radius:12px;color:#fff;font:14px system-ui">Type a date: <input id="dtxt" placeholder="March 17" style="font-size:16px;width:110px"> <button id="dgo">Say it</button></div>
+<div id="boss" style="display:none;position:fixed;top:calc(56px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:260px;text-align:center;color:#fff;font:bold 14px system-ui;text-shadow:0 1px 4px #000;pointer-events:none">👔 ADMIN BOSS<div style="height:14px;background:#0008;border:2px solid #fff;border-radius:8px;overflow:hidden"><div id="bossbar" style="height:100%;width:100%;background:#e0452f"></div></div></div>
+<button id="phb" style="display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(120px + env(safe-area-inset-bottom,0px));padding:12px 18px;border:0;border-radius:14px;background:#2a6fb0;color:#fff;font:bold 16px system-ui">📱 Open the iPhone</button>
+<div id="phone" style="display:none;position:fixed;inset:0;z-index:6;background:#000c;align-items:center;justify-content:center;flex-direction:column;gap:12px"><div style="padding:14px;border-radius:40px;background:#111;box-shadow:0 0 0 3px #555"><canvas id="phc" width="240" height="512" style="display:block;height:min(461px,68vh);aspect-ratio:240/512;width:auto;border-radius:28px"></canvas></div><button id="phx" style="padding:10px 22px;border:0;border-radius:12px;font:bold 16px system-ui">Close</button></div>
+<button id="roar" style="position:fixed;right:236px;bottom:calc(36px + env(safe-area-inset-bottom,0px));width:76px;height:76px;border-radius:50%;border:0;background:#e0452fcc;color:#fff;font:bold 13px system-ui">🦍 ROAR</button>
+<button id="trophy" style="position:fixed;left:12px;top:calc(12px + env(safe-area-inset-top,0px));width:46px;height:46px;border-radius:12px;border:0;background:#0007;color:#fff;font:24px system-ui">🏆</button>
+<div id="tpanel" style="display:none;position:fixed;inset:0;z-index:5;background:#000d;color:#fff;overflow:auto;padding:calc(24px + env(safe-area-inset-top,0px)) 24px 24px;font:16px system-ui"></div>
+<button id="any" style="position:fixed;left:24px;bottom:calc(164px + env(safe-area-inset-bottom,0px));display:none;max-width:150px;padding:10px 14px;border:0;border-radius:12px;background:#ff7a1acc;color:#fff;font:bold 14px system-ui">Pull a sandwich anyway</button>
+<div id="toast" style="position:fixed;top:calc(60px + env(safe-area-inset-top,0px));right:12px;max-width:280px;display:flex;gap:10px;align-items:center;background:#000b;color:#fff;border-radius:14px;padding:10px 14px;opacity:0;transform:translateY(-20px);transition:.3s;pointer-events:none;font:15px system-ui"></div>
+<div id="ui"><h1>🦍 Gorilla Dash 3D</h1>
+<p><b>Drag a finger down</b> to pull yourself forward, like gorilla arms on the ground. Use both thumbs and alternate. <b>Drag sideways</b> to turn. Tap <b>JUMP</b> to leap onto platforms.</p>
+<p id="p2" class="clamp">You’re it! Run into the 7 gorillas (one is sliding out of the Christmas tree) to catch them, or just explore the endless gorilla city. 🍌 Banana markets pull gorillas in, and a lion hunts for pre-cooked steak. Every so often a rift opens and flat 2D humans escape into your world, shouting out loud (turn your sound on). 🧀 Press PULL near an NPC to cheese-pull a sandwich and make a friend. After one pull, “Pull a sandwich anyway” unlocks, and four friends make it a quadruple sandwich. Near an NPC, tap 🧠 to control them. Your own gorilla rolls away while you’re gone, so tap 🧠✖ to come back. A supermarket full of still water and food is 42 m behind your start. A flying monkey thinks he’s you. Tap the 🔫 slot, then tap an NPC to make them fall into a gaming seat in the gaming house about 40 m to your left at the start. Don’t be surprised when an empty house shakes. Tap 🦍 ROAR to beat your chest and blast nearby NPCs and crates away. 🏆 shows your saved achievements. It’s snowing! 🪂 Watch the sky: a suited NPC parachutes in. If he’s your friend (a heart on his head, made with a cheese pull), he lands with 10 gorillas who chase you and throw mics and verification buttons! 🎤 Mic trampolines launch you sky-high (try the one by the gorilla tower). 🗺️ Open the Map slot. 🍟 A french fry island sits in a ketchup ocean about 115 m to your right at the start, and the fries sing. Say or type “March 17” to summon the Guy. Bump the gorilla tower to topple it. Tap INTERACT near any gorilla, even the ones who think they’re Santa, to ragdoll them. Shove the crates around too.</p>
+<button id="more">View more</button><p id="best"></p><button id="go">Play</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.6.2/cannon.min.js"></script>
+<script>
+const R=40,$=id=>document.getElementById(id),rnd=(a,b)=>a+Math.random()*(b-a);
+const rd=new THREE.WebGLRenderer({antialias:true});rd.setPixelRatio(Math.min(devicePixelRatio,1.5));
+rd.shadowMap.enabled=true;rd.shadowMap.type=THREE.PCFSoftShadowMap;rd.outputEncoding=THREE.sRGBEncoding;
+rd.toneMapping=THREE.ACESFilmicToneMapping;rd.toneMappingExposure=1.1;document.body.prepend(rd.domElement);
+const sc=new THREE.Scene();sc.background=new THREE.Color(0x87c7e8);sc.fog=new THREE.Fog(0x9fd0ea,35,100);
+const cam=new THREE.PerspectiveCamera(60,1,.1,200);
+function rs(){rd.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}rs();onresize=rs;
+sc.add(new THREE.HemisphereLight(0xcfe8ff,0x3b5a2a,.25));
+const sun=new THREE.DirectionalLight(0xffe6b8,2.4);sun.position.set(40,26,50);sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-50,right:50,top:50,bottom:-50,near:1,far:130});sun.shadow.bias=-.0005;sc.add(sun,sun.target);
+const rim=new THREE.DirectionalLight(0x8ab4ff,.4);rim.position.set(-30,20,-30);sc.add(rim);
+const sunDir=sun.position.clone().normalize();
+const sunMesh=new THREE.Mesh(new THREE.SphereGeometry(7,24,16),new THREE.MeshBasicMaterial({color:0xfff6c8,fog:false}));
+const gc=document.createElement('canvas');gc.width=gc.height=128;{const g=gc.getContext('2d'),q=g.createRadialGradient(64,64,0,64,64,64);q.addColorStop(0,'rgba(255,240,180,.9)');q.addColorStop(.3,'rgba(255,220,140,.35)');q.addColorStop(1,'rgba(255,200,100,0)');g.fillStyle=q;g.fillRect(0,0,128,128)}
+const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(gc),fog:false,depthWrite:false,blending:THREE.AdditiveBlending}));glow.scale.set(90,90,1);sc.add(sunMesh,glow);
+{const c=document.createElement('canvas');c.width=4;c.height=256;const g=c.getContext('2d'),gr=g.createLinearGradient(0,0,0,256);gr.addColorStop(0,'#4f8fd6');gr.addColorStop(.5,'#cfe6f5');gr.addColorStop(.52,'#4a6a3a');gr.addColorStop(1,'#2a3a22');g.fillStyle=gr;g.fillRect(0,0,4,256);
+const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;const es=new THREE.Scene();es.add(new THREE.Mesh(new THREE.SphereGeometry(50,16,12),new THREE.MeshBasicMaterial({map:t,side:THREE.BackSide})));
+sc.environment=new THREE.PMREMGenerator(rd).fromScene(es).texture}
+
+const snow=(()=>{const n=500,g=new THREE.BufferGeometry(),a=new Float32Array(n*3);for(let i=0;i<n;i++){a[i*3]=rnd(-30,30);a[i*3+1]=rnd(0,25);a[i*3+2]=rnd(-30,30)}
+  g.setAttribute('position',new THREE.BufferAttribute(a,3));const p=new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:.18,transparent:true,opacity:.9,depthWrite:false}));p.frustumCulled=false;sc.add(p);return p})();
+function snowTick(dt){const a=snow.geometry.attributes.position.array,c=cam.position;
+  for(let i=0;i<a.length;i+=3){a[i+1]-=(2.5+(i%7)*.2)*dt;a[i]+=Math.sin(a[i+1]*.7+i)*.4*dt;if(a[i+1]<0)a[i+1]=25;
+    if(a[i]-c.x>30)a[i]-=60;else if(a[i]-c.x<-30)a[i]+=60;if(a[i+2]-c.z>30)a[i+2]-=60;else if(a[i+2]-c.z<-30)a[i+2]+=60}
+  snow.geometry.attributes.position.needsUpdate=true}
+
+function tex(base,n,w,h,hue,sat,l0,l1,rep){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
+  g.fillStyle=base;g.fillRect(0,0,128,128);
+  for(let i=0;i<n;i++){g.fillStyle=`hsla(${hue},${sat}%,${rnd(l0,l1)}%,.5)`;g.fillRect(rnd(0,128),rnd(0,128),w,h)}
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep);t.encoding=THREE.sRGBEncoding;t.anisotropy=4;return t}
+const TX={fur:tex('#5a5a5a',900,2,12,30,8,15,50,1),grass:tex('#3a7a35',1200,3,7,110,50,18,40,60),
+  bark:tex('#5a3d24',250,3,40,25,40,15,35,1),stone:tex('#8d8a80',250,10,10,40,6,35,65,2),
+  wood:tex('#a67c4a',60,128,3,30,45,25,45,1),leaf:tex('#256b2c',400,6,6,120,55,15,35,2)};
+const MT=(map,o={})=>new THREE.MeshStandardMaterial(Object.assign({map,roughness:.9},o));
+const ground=new THREE.Mesh(new THREE.CircleGeometry(110,48),MT(TX.grass));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;sc.add(ground);
+let best=0;try{best=+localStorage.getItem('gd3b')||0}catch(e){}
+const showBest=()=>$('best')&&($('best').textContent=best?'Best: '+best+'s':'');showBest();
+
+function gorilla(tint,hat,suit){
+  const fm=new THREE.MeshStandardMaterial({map:TX.fur,color:tint,roughness:.95}),sm=fm.clone();sm.skinning=true;
+  const dk=new THREE.MeshStandardMaterial({color:0x1c1c1c,roughness:.5});
+  const g=new THREE.Group(),body=new THREE.Group();g.add(body);
+  const add=(geo,m,x,y,z,sx=1,sy=1,sz=1)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);body.add(o);return o};
+  add(new THREE.CylinderGeometry(.5,.3,1.25,14),fm,0,1.55,0,1,1,.62);
+  add(new THREE.SphereGeometry(.34,10,8),dk,0,1.8,.2,1,1,.35);
+  add(new THREE.SphereGeometry(.36,14,12),fm,0,2.4,.12,1,1.05,1);
+  add(new THREE.SphereGeometry(.25,12,10),dk,0,2.35,.36,1,.9,.6);
+  [-.1,.1].forEach(d=>add(new THREE.SphereGeometry(.045,8,6),new THREE.MeshBasicMaterial({color:0xffffff}),d,2.42,.55));
+  function arm(s){const geo=new THREE.CylinderGeometry(.18,.14,1.8,10,12);geo.translate(0,-.9,0);
+    const p=geo.attributes.position,si=[],sw=[];
+    for(let i=0;i<p.count;i++){const t=Math.min(1,Math.max(0,-p.getY(i)/1.8)),w=Math.min(1,Math.max(0,(t-.4)/.2));si.push(0,1,0,0);sw.push(1-w,w,0,0)}
+    geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(si,4));geo.setAttribute('skinWeight',new THREE.Float32BufferAttribute(sw,4));
+    const b0=new THREE.Bone(),b1=new THREE.Bone();b1.position.y=-.9;b0.add(b1);
+    const m=new THREE.SkinnedMesh(geo,sm);m.add(b0);m.bind(new THREE.Skeleton([b0,b1]));m.position.set(s*.62,2.12,0);m.frustumCulled=false;
+    const h=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),dk);h.position.y=-.95;b1.add(h);body.add(m);return{b0,b1}}
+  function leg(s){const l=new THREE.Group();l.position.set(s*.25,.95,0);const m=new THREE.Mesh(new THREE.CylinderGeometry(.17,.14,.95,8),fm);m.position.y=-.47;l.add(m);body.add(l);return l}
+  g.rig={body,L:arm(-1),R:arm(1),lL:leg(-1),lR:leg(1),ph:0};
+  if(hat){const rm=new THREE.MeshStandardMaterial({color:0xcc1f1f,roughness:.8}),wm=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1});
+    add(new THREE.ConeGeometry(.3,.65,12),rm,0,2.85,.1);add(new THREE.SphereGeometry(.09,8,6),wm,0,3.2,.1);add(new THREE.TorusGeometry(.3,.07,8,16),wm,0,2.58,.12).rotation.x=Math.PI/2}
+  if(suit&&suit!=='biz'){const rc=new THREE.MeshStandardMaterial({color:0xc4161c,roughness:.8}),wm2=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1});
+    add(new THREE.CylinderGeometry(.56,.36,1.05,14),rc,0,1.5,0,1,1,.68);add(new THREE.CylinderGeometry(.58,.58,.12,14),wm2,0,.98,0,1,1,.68);
+    add(new THREE.CylinderGeometry(.46,.43,.14,14),dk,0,1.35,0,1,1,.7);add(new THREE.SphereGeometry(.22,10,8),wm2,0,2.22,.4,1.2,1.1,.6)}
+  if(suit==='biz'){const cm2=new THREE.MeshStandardMaterial({color:0x1a2238,roughness:.7}),sh=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.8}),ti=new THREE.MeshStandardMaterial({color:0xc41e3a,roughness:.6});
+    add(new THREE.CylinderGeometry(.56,.36,1.05,14),cm2,0,1.5,0,1,1,.68);add(new THREE.BoxGeometry(.24,.8,.04),sh,0,1.55,.37);add(new THREE.BoxGeometry(.08,.6,.03),ti,0,1.5,.39);add(new THREE.BoxGeometry(.5,.1,.06),dk,0,2.42,.55)}
+  g.traverse(o=>{if(o.isMesh)o.castShadow=true});return g}
+function animate(e,dt){if(!e.g.rig)return;const rg=e.g.rig;
+  if(e.beat>performance.now()){const w=Math.sin(performance.now()/55);rg.L.b0.rotation.x=rg.R.b0.rotation.x=-.7;rg.L.b1.rotation.x=-1.9+w*.4;rg.R.b1.rotation.x=-1.9-w*.4;rg.L.b0.rotation.z=-.5;rg.R.b0.rotation.z=.5;return}
+  rg.L.b0.rotation.z=rg.R.b0.rotation.z=0;
+  const r=e.g.rig,v=e.body.velocity,sp=Math.hypot(v.x,v.z);r.ph+=sp*dt*1.1;r.lph=(r.lph||0)+sp*dt*2.1;
+  const k=Math.min(sp/6,1),a=Math.sin(r.ph)*.95*k;
+  if(!e.ground){r.L.b0.rotation.x=r.R.b0.rotation.x=-2.4;r.L.b1.rotation.x=r.R.b1.rotation.x=-.4}
+  else{r.L.b0.rotation.x=a;r.R.b0.rotation.x=-a;r.L.b1.rotation.x=-.3-Math.max(0,-a)*.9;r.R.b1.rotation.x=-.3-Math.max(0,a)*.9}
+  const la=Math.sin(r.lph)*.9*Math.min(1,sp/4);r.lL.rotation.x=e.ground?-la:-.5;r.lR.rotation.x=e.ground?la:-.5;r.body.rotation.x=.15*k;r.body.position.y=Math.abs(Math.sin(r.lph))*.06*k}
+
+let santas=[],tower=null,cars=[],world,gm,cm,P,bots,done,crates,trees,boxes,objs=[],T=0,t0=0,over=true,yaw=0,camY=4;
+let rollCamUntil=0,nextSlip=0,parkTreePos=null,bigBananaPos=null;
+function stat(shape,x,y,z){const b=new CANNON.Body({mass:0,shape,material:gm});b.position.set(x,y,z);world.addBody(b)}
+function build(){
+  [...chunks.keys()].forEach(unload);markets=[];steaks=[];lastCk='';if(portal)sc.remove(portal.m);if(pull)endPull();anyArmed=false;portal=null;boss=null;$('boss').style.display='none';nextPortal=performance.now()+4000;humans=[];objs.forEach(o=>sc.remove(o));objs=[];crates=[];trees=[];boxes=[];
+  world=new CANNON.World();world.gravity.set(0,-25,0);world.defaultContactMaterial.friction=.35;
+  gm=new CANNON.Material('g');cm=new CANNON.Material('c');
+  world.addContactMaterial(new CANNON.ContactMaterial(cm,gm,{friction:0,restitution:0}));
+  const gb=new CANNON.Body({mass:0,shape:new CANNON.Plane(),material:gm});gb.quaternion.setFromAxisAngle(new CANNON.Vec3(1,0,0),-Math.PI/2);world.addBody(gb);
+  const put=(m,x,y,z)=>{m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;sc.add(m);objs.push(m);return m};
+  for(let i=0;i<14;i++){let x,z;do{x=rnd(-35,35);z=rnd(-35,35)}while(Math.hypot(x,z)>R-3||Math.hypot(x,z)<10||ring(x,z)||near(x,z));
+    const g=new THREE.Group();const tr=new THREE.Mesh(new THREE.CylinderGeometry(.5,.7,5,8),MT(TX.bark));tr.position.y=2.5;
+    const lf=new THREE.Mesh(new THREE.SphereGeometry(2.6,10,8),MT(TX.leaf));lf.position.y=6;tr.castShadow=lf.castShadow=true;g.add(tr,lf);g.position.set(x,0,z);sc.add(g);objs.push(g);
+    stat(new CANNON.Box(new CANNON.Vec3(.6,3,.6)),x,3,z)}
+  for(let i=0;i<7;i++){let x,z;do{x=rnd(-30,30);z=rnd(-30,30)}while(Math.hypot(x,z)<9||ring(x,z,2)||near(x,z));
+    const w=rnd(4,6),d=rnd(4,6),h=rnd(1,2.2);put(new THREE.Mesh(new THREE.BoxGeometry(w,h,d),MT(TX.stone)),x,h/2,z);
+    stat(new CANNON.Box(new CANNON.Vec3(w/2,h/2,d/2)),x,h/2,z)}
+  for(let i=0;i<6;i++){const x=rnd(2,14),z=rnd(-14,14);const m=put(new THREE.Mesh(new THREE.BoxGeometry(1.2,1.2,1.2),MT(TX.wood)),x,3+i,z);
+    const b=new CANNON.Body({mass:3,shape:new CANNON.Box(new CANNON.Vec3(.6,.6,.6)),linearDamping:.3,angularDamping:.4});b.position.set(x,3+i,z);world.addBody(b);crates.push({m,b})}
+  xmasTree();tower=mkTower();xtowers=[[22,-26],[-30,-18],[-26,38]].map(([x,z])=>mkTowerAt(x,z));supermarket(null,0,-42);gamingHouse(38,-14);roofs=[];tramps=[];tramp(null,-7,15);tramp(null,8,5);buildPool();buildLab();tinyMachine();friesIsland();buildBunnyIsland()
